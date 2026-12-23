@@ -10,6 +10,8 @@ public class PlayerScript : MonoBehaviour
     [SerializeField] private int JumpForce;
     Keyboard Player_keyboard = Keyboard.current;
     bool isGrounded = true;
+    bool isFacingRight = true;
+
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
@@ -19,22 +21,47 @@ public class PlayerScript : MonoBehaviour
     // Update is called once per frame
     void Update()
     {
-        if (Player_keyboard.spaceKey.isPressed && isGrounded)
+        PlayerMovement();
+    }
+
+    public void PlayerMovement()
+    {
+          Keyboard keyboard = Keyboard.current;
+        if (keyboard == null) return;
+
+        float direction = 0f;
+        if (keyboard.dKey.isPressed) direction -= 1f; // your "right" is world back (-Z)
+        if (keyboard.aKey.isPressed) direction += 1f; // your "left" is world forward (+Z)
+
+        // Move, keeping the current falling/jumping speed
+        Vector3 velocity = PlayRB.linearVelocity;
+        velocity.z = direction * playerspeed;
+        PlayRB.linearVelocity = velocity;
+
+        // Turn. With no input, keep facing the last direction
+        if (direction != 0f)
         {
-            PlayRB.AddForce(Vector3.up * JumpForce);
-            Debug.Log("Jump");
+            PlayRB.rotation = Quaternion.LookRotation(new Vector3(0f, 0f, direction));
+        }
+
+        if (keyboard.spaceKey.wasPressedThisFrame && isGrounded)
+        {
+            PlayRB.AddForce(Vector3.up * JumpForce, ForceMode.Impulse);
             isGrounded = false;
         }
-        isGrounded =  true;
+    }
 
-        if (Player_keyboard.dKey.isPressed)
+    void OnCollisionStay(Collision collision)
+    {
+        // A contact pointing mostly upward means we're standing on something
+        foreach (ContactPoint contact in collision.contacts)
         {
-            transform.Translate(Vector3.back * playerspeed * Time.deltaTime);
+            if (contact.normal.y > 0.5f) isGrounded = true;
         }
+    }
 
-        if (Player_keyboard.aKey.isPressed)
-        {
-            transform.Translate(Vector3.forward * playerspeed * Time.deltaTime);
-        }
+    void OnCollisionExit(Collision collision)
+    {
+        isGrounded = false;
     }
 }
